@@ -227,7 +227,7 @@ function southHumOffset(recordedAt) {
 const FARM_LAT = 31.9876, FARM_LON = 131.2916;
 
 // ===== 反収目標（参謀 config/yield-target.ts と同じ考え方）=====
-// 今月の目標の箱数 = 去年の同じ月の箱数 × この倍率。
+// 今月の目標の箱数 = 去年の同じ月の JA の実績を今の1箱の重さで箱に直した数 × この倍率。
 // 倍率 = 目標 18t/10a ÷ 去年の反収（JA の帳票の 10a当・26.3a）。参謀の「反収目標までの目安」の全体の倍率と同じ値。
 // 目標や去年の実績が変わったら、参謀のカードに出る倍率に合わせて直す。
 // ※参謀は先月までの遅れ・先行も入れて計算し直すので、月によって数箱ずれることがある
@@ -406,9 +406,12 @@ function renderHarvest(h) {
   big.append(document.createTextNode(String(h.this_boxes ?? 0)), el('small', {}, ' 箱'));
   note.replaceChildren(el('p', {}, `${h.month}月の合計${h.last_recorded ? `・${fmtDate(h.last_recorded)}まで` : ''}`));
   if (h.last_year_boxes != null) note.append(el('p', {}, `去年の${h.month}月は ${h.last_year_boxes}箱（1か月分）`));
-  // 目標（18t）まであと何箱。去年の値が JA の実績から出ているときだけ（倍率がその前提なので）
-  if (h.last_year_boxes != null && h.last_year_source === 'ja') {
-    const goal = Math.round(h.last_year_boxes * TARGET.ratio);
+  // 目標（18t）まであと何箱。JA の実績があるときだけ（倍率がその前提なので）
+  // 元は goal_base_boxes（JA の実績を今の1箱の重さで箱に直した数・0063）。去年の数えた箱数とは1箱の重さが違うので分ける。
+  // 0063 が未適用のときは列が無いので、これまでどおり去年の箱数から出す
+  const goalBase = h.goal_base_boxes !== undefined ? h.goal_base_boxes : (h.last_year_source === 'ja' ? h.last_year_boxes : null);
+  if (goalBase != null) {
+    const goal = Math.round(goalBase * TARGET.ratio);
     const left = goal - (h.this_boxes ?? 0);
     const now = jst(Date.now());
     const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
